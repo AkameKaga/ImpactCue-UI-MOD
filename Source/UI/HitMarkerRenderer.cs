@@ -1,0 +1,104 @@
+using System;
+using UnityEngine;
+
+namespace Dizzlow.ImpactCue
+{
+    internal static partial class ImpactGui
+    {
+        private static void DrawHitMarker(bool editing)
+        {
+            var hit = CombatRuntime.CurrentHit;
+            if (!editing && hit == null)
+                return;
+
+            if (!editing && !Plugin.ShowHitMarkerWhileAiming.Value && hit.WasAiming)
+                return;
+
+            var duration = Math.Max(0.05f, Plugin.HitDuration.Value);
+            var age = editing ? 0.09f : Plugin.HudTime - hit.Started;
+            if (!editing && (age < 0f || age > duration))
+                return;
+
+            var t = editing ? 1f : Mathf.Clamp01(age / duration);
+            var fadeIn = editing ? 1f : Mathf.Clamp01(age / 0.035f);
+            var fadeOut = editing ? 1f : Mathf.Clamp01((duration - age) / 0.09f);
+            var alpha = editing ? 0.95f : Mathf.Min(fadeIn, fadeOut);
+            var settle = 1f - Mathf.Pow(1f - Mathf.Clamp01(t * 1.8f), 3f);
+            var scale = Mathf.Clamp(Screen.height / 1080f, 0.70f, 1.60f)
+                        * Plugin.MarkerScale.Value * Plugin.GlobalHudScale.Value;
+
+            var center = new Vector2(
+                Mathf.Clamp01(Plugin.HitMarkerX.Value) * Screen.width,
+                Mathf.Clamp01(Plugin.HitMarkerY.Value) * Screen.height);
+
+            var finalGap = Math.Max(2f, Plugin.MarkerGap.Value) * scale;
+            var gap = Mathf.Lerp(finalGap + 10f * scale, finalGap, settle);
+            var length = 11f * scale;
+            var thickness = Mathf.Max(0.8f, Plugin.MarkerThickness.Value * scale);
+
+            var baseColor = Plugin.HitMarkerColor.Value;
+            if (!editing && hit.Kind == ImpactKind.Kill && Plugin.UseKillMarkerColor.Value)
+                baseColor = Plugin.KillMarkerColor.Value;
+            else if (!editing && hit.Kind == ImpactKind.Head && Plugin.UseHeadshotMarkerColor.Value)
+                baseColor = Plugin.HeadshotHitMarkerColor.Value;
+
+            var color = WithAlpha(baseColor, alpha);
+            var opacity = Mathf.Clamp01(Plugin.GlobalHudOpacity.Value);
+            var shadow = new Color(0f, 0f, 0f, 0.50f * alpha * opacity);
+
+            DrawMarkerStyle(center, gap, length, thickness, shadow, scale, true);
+            DrawMarkerStyle(center, gap, length, thickness, color, scale, false);
+
+            if (editing)
+            {
+                var bounds = new Rect(center.x - 52f * scale, center.y - 52f * scale, 104f * scale, 104f * scale);
+                HandleMarkerDrag(bounds);
+                DrawElementLabel(center + new Vector2(0f, -62f * scale), "HIT MARKER", scale);
+            }
+        }
+
+        private static void DrawMarkerStyle(Vector2 center, float gap, float length, float thickness, Color color, float scale, bool shadow)
+        {
+            switch (Plugin.HitMarkerStyle.Value)
+            {
+                case MarkerStyleMode.Cross:
+                    DrawMarkerSlash(center + new Vector2(0f, -gap), 90f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(0f, gap), 90f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(-gap, 0f), 0f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, 0f), 0f, length, thickness, color, scale, shadow);
+                    break;
+
+                case MarkerStyleMode.Corner:
+                    var arm = length * 0.72f;
+                    DrawMarkerSlash(center + new Vector2(-gap, -gap), 0f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(-gap, -gap), 90f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, -gap), 0f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, -gap), 90f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(-gap, gap), 0f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(-gap, gap), 90f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, gap), 0f, arm, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, gap), 90f, arm, thickness, color, scale, shadow);
+                    break;
+
+                case MarkerStyleMode.Minimal:
+                    DrawMarkerSlash(center + new Vector2(-gap, -gap), 45f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, gap), 45f, length, thickness, color, scale, shadow);
+                    break;
+
+                default:
+                    DrawMarkerSlash(center + new Vector2(-gap, -gap), 45f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, -gap), -45f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(-gap, gap), -45f, length, thickness, color, scale, shadow);
+                    DrawMarkerSlash(center + new Vector2(gap, gap), 45f, length, thickness, color, scale, shadow);
+                    break;
+            }
+        }
+
+        private static void DrawMarkerSlash(Vector2 pivot, float angle, float length, float thickness, Color color, float scale, bool shadow)
+        {
+            var offset = shadow ? new Vector2(1.1f * scale, 1.1f * scale) : Vector2.zero;
+            DrawRotatedBar(pivot + offset, length, thickness, angle, color);
+        }
+
+    }
+}
