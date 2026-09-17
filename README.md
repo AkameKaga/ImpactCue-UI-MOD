@@ -52,9 +52,3 @@ The build script creates:
 ImpactCue-UI-MOD-1.4.8.zip
 ImpactCue-UI-MOD-1.4.8-Source.zip
 ```
-
-## License
-
-ImpactCue-UI-MOD is licensed under the MIT License.
-
-Copyright (c) 2026 Dizzlow
