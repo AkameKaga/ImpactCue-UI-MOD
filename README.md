@@ -1,54 +1,13 @@
-# ImpactCue-UI-MOD
+# ImpactCue 2.0.3
 
-Customizable combat feedback UI for **SPT 4.1.5**.
+A customizable HUD and combat feedback mod for SPT 4.1.6, with Fika support.
 
-## Features
+Use **F10** to open settings. During a raid, use **HUD CUSTOMIZE** to move and resize HUD elements.
 
-- Customizable hit markers
-- Floating damage numbers with overlap prevention
-- Kill Feed with animation presets and victim highlight effects
-- Localized weapon ShortName with category fallback
-- Adjustable HUD positions, anchors, safe areas, colors, scale, and opacity
-- In-game HUD drag editing
-- Standalone client-side BepInEx plugin
+Web Config is available at `https://127.0.0.1:6969/impactcue` while the SPT server is running.
 
-## Configuration
+## Build
 
-Press **F12** in-game to open the BepInEx configuration menu.
+This archive contains the source code, not a ready-to-install mod. With the required .NET SDK and SPT files installed, run `BUILD_IMPACTCUE.bat` to build the mod.
 
-Most ImpactCue settings can be changed there, including Hit Marker, Floating Damage, Kill Feed, animations, colors, and HUD positioning.
-
-## Installation
-
-1. Extract `ImpactCue-UI-MOD-1.4.8.zip` into your SPT folder.
-2. Confirm the plugin is located at:
-
-```text
-BepInEx/plugins/ImpactCue-UI-MOD/ImpactCue-UI-MOD.dll
-```
-
-3. Start SPT normally.
-
-When updating from an older ImpactCue build, remove the old `BepInEx/plugins/Dizzlow-ImpactCue` folder first to avoid loading duplicate copies.
-
-## Compatibility
-
-- SPT `4.1.5`
-- Client-side BepInEx plugin
-- BepInEx GUID: `com.dizzlow.impactcue`
-- No KmyTarkovApi or GamePanelHUD dependency
-
-## Build from Source
-
-Place the source folder in the SPT root and run:
-
-```text
-BUILD_IMPACTCUE.bat
-```
-
-The build script creates:
-
-```text
-ImpactCue-UI-MOD-1.4.8.zip
-ImpactCue-UI-MOD-1.4.8-Source.zip
-```
+See `LICENSE` and `Docs/ThirdParty` for credits and notices.
