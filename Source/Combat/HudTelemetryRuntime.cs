@@ -469,7 +469,7 @@ namespace Dizzlow.ImpactCue
                     return false;
 
                 var scene = playerObject.scene;
-                if (!scene.IsValid() || !scene.isLoaded || scene.handle != _raidSceneHandle)
+                if (!scene.IsValid() || !scene.isLoaded || GetSceneHandle(scene) != _raidSceneHandle)
                     return false;
 
                 var currentWorld = Singleton<GameWorld>.Instance;
@@ -1593,7 +1593,7 @@ namespace Dizzlow.ImpactCue
                     return false;
                 }
 
-                if (playerScene.handle != _raidSceneHandle)
+                if (GetSceneHandle(playerScene) != _raidSceneHandle)
                 {
                     if (btrTransition)
                     {
@@ -1675,9 +1675,10 @@ namespace Dizzlow.ImpactCue
                 return false;
             }
 
-            if (_raidSceneHandle != scene.handle)
+            var sceneHandle = GetSceneHandle(scene);
+            if (_raidSceneHandle != sceneHandle)
             {
-                _raidSceneHandle = scene.handle;
+                _raidSceneHandle = sceneHandle;
                 _raidReadyCandidateSince = now;
                 return false;
             }
@@ -1734,7 +1735,7 @@ namespace Dizzlow.ImpactCue
 
             _raidWorld = world;
             _raidPlayer = player;
-            RaidRuntimeData.ResetForNewRaid(scene.handle);
+            RaidRuntimeData.ResetForNewRaid(GetSceneHandle(scene));
             _runtimeRaidCapturePending = true;
             _cachedMovementContext = ReadMember(player, "MovementContext");
             _cachedPhysical = ReadMember(player, "Physical") ?? ReadMember(player, "physical");
@@ -1753,7 +1754,7 @@ namespace Dizzlow.ImpactCue
             Snapshot.GrenadeLabel = string.Empty;
             Snapshot.GrenadeIconKind = GrenadeHudIconKind.Frag;
             _currentRaidMapKey = ResolveCurrentRaidMapKey(world, player, scene.name);
-            ImpactGui.BeginRaidLocationBanner(_currentRaidMapKey, scene.name, scene.handle);
+            ImpactGui.BeginRaidLocationBanner(_currentRaidMapKey, scene.name, GetSceneHandle(scene));
             _cachedLiveQuestCollection = null;
             _nextLiveQuestCollectionProbe = 0f;
             _nextQuestFingerprintProbe = 0f;
@@ -2426,7 +2427,7 @@ namespace Dizzlow.ImpactCue
             var contextWasLost = !_raidActive || _raidWorld == null || !ReferenceEquals(_raidWorld, world);
             _raidWorld = world;
             _raidPlayer = current;
-            _raidSceneHandle = scene.handle;
+            _raidSceneHandle = GetSceneHandle(scene);
             _raidActive = true;
             _raidPlayerTemporarilyInactive = false;
             Snapshot.Valid = true;
@@ -2440,13 +2441,13 @@ namespace Dizzlow.ImpactCue
                 return true;
 
             // Reinitialize raid caches after a BTR transition.
-            RaidRuntimeData.ResetForNewRaid(scene.handle);
+            RaidRuntimeData.ResetForNewRaid(GetSceneHandle(scene));
             _runtimeRaidCapturePending = true;
             _raidHeavyWorkEarliestAt = now;
             _raidActivatedAt = now;
             _raidActivatedWithBattleUiSignal = true;
             _currentRaidMapKey = ResolveCurrentRaidMapKey(world, current, scene.name);
-            ImpactGui.BeginRaidLocationBanner(_currentRaidMapKey, scene.name, scene.handle);
+            ImpactGui.BeginRaidLocationBanner(_currentRaidMapKey, scene.name, GetSceneHandle(scene));
             FactionIconResolver.BeginRaid(now + 0.25f);
 
             EligibleExfils.Clear();
@@ -2512,9 +2513,10 @@ namespace Dizzlow.ImpactCue
                 if (!scene.IsValid() || !scene.isLoaded || IsNonRaidScene(scene.name))
                     return;
 
-                if (_raidSceneHandle != scene.handle)
+                var adoptedSceneHandle = GetSceneHandle(scene);
+                if (_raidSceneHandle != adoptedSceneHandle)
                 {
-                    _raidSceneHandle = scene.handle;
+                    _raidSceneHandle = adoptedSceneHandle;
                     _cachedSceneHandle = int.MinValue;
                     _cachedRaidSceneSignature = 0;
                     _sceneScanComplete = false;
@@ -2524,7 +2526,7 @@ namespace Dizzlow.ImpactCue
                     SceneScanStack.Clear();
                     SceneScanComponents.Clear();
                     SceneBehaviours.Clear();
-                    Plugin.Debug("ImpactCue adopted local-player raid scene after BTR exit: " + scene.handle);
+                    Plugin.Debug("ImpactCue adopted local-player raid scene after BTR exit: " + adoptedSceneHandle);
                 }
             }
             catch
@@ -2562,7 +2564,7 @@ namespace Dizzlow.ImpactCue
                 return;
 
             var scene = current.gameObject.scene;
-            if (!scene.IsValid() || !scene.isLoaded || scene.handle != _raidSceneHandle)
+            if (!scene.IsValid() || !scene.isLoaded || GetSceneHandle(scene) != _raidSceneHandle)
                 return;
 
             if (!ReferenceEquals(current, _raidPlayer))
@@ -5112,13 +5114,14 @@ namespace Dizzlow.ImpactCue
                         var scene = SceneManager.GetSceneAt(sceneIndex);
                         if (!scene.IsValid() || !scene.isLoaded || IsNonRaidScene(scene.name))
                             continue;
-                        raidSceneSignature = (raidSceneSignature * 31) + scene.handle;
+                        raidSceneSignature = (raidSceneSignature * 31) + GetSceneHandle(scene);
                     }
                 }
 
-                if (_cachedSceneHandle != activeScene.handle || _cachedRaidSceneSignature != raidSceneSignature)
+                var activeSceneHandle = GetSceneHandle(activeScene);
+                if (_cachedSceneHandle != activeSceneHandle || _cachedRaidSceneSignature != raidSceneSignature)
                 {
-                    _cachedSceneHandle = activeScene.handle;
+                    _cachedSceneHandle = activeSceneHandle;
                     _cachedRaidSceneSignature = raidSceneSignature;
                     SceneBehaviours.Clear();
                     ExperienceTriggers.Clear();
@@ -9106,6 +9109,25 @@ namespace Dizzlow.ImpactCue
             }
 
             return true;
+        }
+
+        private static int GetSceneHandle(Scene scene)
+        {
+            if (!scene.IsValid())
+                return 0;
+
+            try
+            {
+                var hash = scene.GetHashCode();
+                if (hash != 0)
+                    return hash;
+            }
+            catch
+            {
+            }
+
+            var key = !string.IsNullOrEmpty(scene.path) ? scene.path : scene.name;
+            return string.IsNullOrEmpty(key) ? 0 : StringComparer.Ordinal.GetHashCode(key);
         }
 
         private static void RefreshDynamicCompassMarkerRuntimeState(float now, Player player)
