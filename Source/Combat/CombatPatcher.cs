@@ -26,6 +26,8 @@ namespace Dizzlow.ImpactCue
                 nameof(DamageFinalizer), BindingFlags.Static | BindingFlags.NonPublic));
             var killPostfix = new HarmonyMethod(typeof(CombatPatcher).GetMethod(
                 nameof(KillPostfix), BindingFlags.Static | BindingFlags.NonPublic));
+            var onDeadPostfix = new HarmonyMethod(typeof(CombatPatcher).GetMethod(
+                nameof(OnDeadPostfix), BindingFlags.Static | BindingFlags.NonPublic));
             var armorTraversalPostfix = new HarmonyMethod(typeof(CombatPatcher).GetMethod(
                 nameof(ArmorTraversalPostfix), BindingFlags.Static | BindingFlags.NonPublic));
             var shotPrefix = new HarmonyMethod(typeof(CombatPatcher).GetMethod(
@@ -67,6 +69,11 @@ namespace Dizzlow.ImpactCue
                         else if (method.Name == "OnBeenKilledByAggressor" && IsCompatibleKillMethod(method))
                         {
                             harmony.CreateProcessor(method).AddPostfix(killPostfix).Patch();
+                            killPatched++;
+                        }
+                        else if (method.Name == "OnDead" && IsCompatibleOnDeadMethod(method))
+                        {
+                            harmony.CreateProcessor(method).AddPostfix(onDeadPostfix).Patch();
                             killPatched++;
                         }
                     }
@@ -213,6 +220,15 @@ namespace Dizzlow.ImpactCue
                    parameters[2].ParameterType == typeof(EBodyPart);
         }
 
+        private static bool IsCompatibleOnDeadMethod(MethodInfo method)
+        {
+            if (method == null)
+                return false;
+
+            var parameters = method.GetParameters();
+            return parameters.Length == 1 && parameters[0].ParameterType == typeof(EDamageType);
+        }
+
         private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
         {
             try
@@ -294,12 +310,41 @@ namespace Dizzlow.ImpactCue
             }
 
             if (trackKillFeedHit)
+            {
                 CombatRuntime.RecordBulletHit(victim, info, __1, true, lethal, localAggressor);
+                if (lethal && !victim.IsYourPlayer)
+                    CombatRuntime.ReportKill(victim, info.Player, __1, true, localAggressor, info.Weapon);
+            }
 
             if (!wantsLocalHitFeedback || victim.IsYourPlayer)
                 return;
 
             CombatRuntime.ReportHit(victim, info, __1, true, lethal);
+        }
+
+        private static void OnDeadPostfix(Player __instance, EDamageType __0)
+        {
+            if (!Plugin.ImpactCueEnabled.Value || __instance == null || __instance.IsYourPlayer)
+                return;
+
+            try
+            {
+                object aggressor;
+                bool localKill;
+                if (!CombatRuntime.TryGetFinalLethalBullet(__instance, out aggressor, out localKill))
+                {
+                    aggressor = __instance.LastAggressor;
+                    if (aggressor == null)
+                        return;
+                    localKill = CombatIntrospection.IsLocalActor(aggressor);
+                }
+
+                CombatRuntime.ReportKill(__instance, aggressor, EBodyPart.Chest, false, localKill, null);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Debug("OnDeadPostfix: " + ex.Message);
+            }
         }
 
         private static Exception DamageFinalizer(Exception __exception)
